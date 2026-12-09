@@ -4,6 +4,7 @@ import android.app.Application
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartagent.clipboard.autonomy.PlanRunState
 import com.smartagent.clipboard.core.AgentGraph
 import com.smartagent.clipboard.core.CaptureCoordinator
 import com.smartagent.clipboard.data.ActionLogEntity
@@ -14,7 +15,6 @@ import com.smartagent.clipboard.layer2.ExecutionResult
 import com.smartagent.clipboard.layer2.Risk
 import com.smartagent.clipboard.layer2.RiskPolicy
 import com.smartagent.clipboard.service.OverlayService
-import com.smartagent.clipboard.autonomy.PlanRunState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,14 +45,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val pendingConfirmation = MutableStateFlow<Pair<SuggestedAction, Risk>?>(null)
 
     /** A save_to_file request waiting for the SAF destination picker. */
-    val pendingFileSave = MutableStateFlow<com.smartagent.clipboard.layer2.ExecutionResult.NeedsUserFile?>(null)
+    val pendingFileSave =
+        MutableStateFlow<com.smartagent.clipboard.layer2.ExecutionResult.NeedsUserFile?>(null)
 
     fun acknowledgeDisclosure() {
-        AgentGraph.ackDisclosure(getApplication())
+        AgentGraph.ackDisclosure()
         AgentGraph.setAiEnabled(true)
         disclosureAcked.value = true
         aiEnabled.value = true
-        message.value = "AI analysis enabled. Captured text will be sent to the configured model endpoint (HTTPS only)."
+        message.value =
+            "AI analysis enabled. Captured text will be sent to the configured model endpoint (HTTPS only)."
     }
 
     fun setAiEnabled(enabled: Boolean) {
@@ -81,7 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message.value = "Floating button removed"
         } else {
             if (!Settings.canDrawOverlays(context)) {
-                message.value = "Grant the overlay permission first"
+                message.value = "Grant the overlay permission first (open Settings, then toggle again)"
             } else {
                 OverlayService.start(context)
                 message.value = "Floating AI button active"
