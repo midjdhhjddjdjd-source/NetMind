@@ -1,5 +1,6 @@
 package com.smartagent.clipboard.layer3
 
+import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -10,13 +11,16 @@ import com.smartagent.clipboard.layer2.Risk
 import com.smartagent.clipboard.layer2.RiskPolicy
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Layer 3: WorkManager-based scheduling. Policy is enforced twice: here at
  * creation time, and again inside the worker right before each run
  * (defense in depth). Only safe/reversible actions can ever be scheduled.
+ * Modifying a schedule requires a new user action in the UI (fresh approval).
  */
 class ScheduleRepository(
+    private val context: Context,
     private val dao: ScheduleDao,
     private val logs: LogRepository,
     private val config: AgentConfig,
@@ -54,15 +58,10 @@ class ScheduleRepository(
             createdAt = System.currentTimeMillis(),
         )
         dao.upsert(entity)
-        enqueue(entity)
+        enqueueWork(entity)
         logs.log("schedule", actionType, risk.name, parametersJson, "SUCCESS",
             "schedule created: every ${entity.intervalMinutes} min")
         return Result.success(entity)
-    }
-
-    fun enqueue(entity: ScheduleEntity) {
-        WorkManager.getInstance(applicationContextSafe())
-        // WorkManager is initialized lazily by the app; resolve instance here.
     }
 
     suspend fun pause(id: String): Boolean {
@@ -97,7 +96,7 @@ class ScheduleRepository(
     private fun enqueueWork(schedule: ScheduleEntity) {
         val request = PeriodicWorkRequestBuilder<ScheduledActionWorker>(
             schedule.intervalMinutes.coerceAtLeast(15),
-            java.util.concurrent.TimeUnit.MINUTES,
+            TimeUnit.MINUTES,
         )
             .setInputData(workDataOf("scheduleId" to schedule.id))
             .build()
@@ -108,22 +107,7 @@ class ScheduleRepository(
         )
     }
 
+    private fun workManager(): WorkManager = WorkManager.getInstance(context)
+
     private fun uniqueName(id: String) = "schedule_$id"
-
-    private fun workManager(): WorkManager =
-        androidx.work.WorkManager.getInstance(context!!)
-
-    private var context: android.content.Context? = null
-
-    fun initialize(context: android.content.Context) {
-        this.context = context.applicationContext
-    }
-
-    private fun applicationContextSafe(): android.content.Context =
-        context ?: throw IllegalStateException("ScheduleRepository.initialize() not called")
-
-    @Suppress("unused")
-    private fun legacyEnqueue() {
-        // Kept intentionally empty; enqueue() is re-implemented below.
-    }
 }
