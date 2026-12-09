@@ -28,6 +28,7 @@ The single source of truth for the **JSON schema + action allowlist** ships as o
 settings.gradle.kts
 build.gradle.kts
 gradle.properties
+gradle/wrapper/gradle-wrapper.properties   (Gradle 8.7)
 .gitignore
 local.properties.example
 README.md
@@ -88,7 +89,7 @@ app/
 
 The AI key is **not** committed to the repository. Two supported options:
 
-1. **`local.properties` (debug convenience):** create `local.properties` in the project root:
+1. **`local.properties` (debug convenience):** create `local.properties` in the project root (see `local.properties.example`):
 
    ```properties
    ai.apiKey=YOUR_API_KEY
@@ -98,25 +99,25 @@ The AI key is **not** committed to the repository. Two supported options:
 
    `local.properties` is git-ignored. On debug builds the key is injected into `BuildConfig` and read at runtime; release builds ignore it.
 
-2. **In-app secure storage (recommended):** paste the key in the app's Setup screen. It is stored in `EncryptedSharedPreferences` backed by the Android Keystore and never leaves the device except in the HTTPS `Authorization` header.
-
-You can also set the key inside the app UI at runtime (stored in EncryptedSharedPreferences). The key is never logged and never written to the audit log.
+2. **In-app secure storage (recommended):** paste the key in the app's Setup screen. It is stored in `EncryptedSharedPreferences` backed by the Android Keystore and never leaves the device except in the HTTPS `Authorization` header. The key is never logged and never written to the audit log.
 
 ## Build
 
-Requirements: JDK 17, Android SDK 34.
+Requirements: JDK 17, Android SDK 34. Gradle version is pinned to **8.7** via `gradle/wrapper/gradle-wrapper.properties`.
+
+**Option A - Android Studio (recommended):** open the project; Studio downloads Gradle 8.7 automatically, then `Build > Generate App Bundle / APK` or use the Gradle panel.
+
+**Option B - command line:** if the `gradlew` scripts are not present (the wrapper JAR is binary and not committed), generate them once, then build:
 
 ```bash
-# Debug APK
+gradle wrapper --gradle-version 8.7     # requires any local Gradle >= 7.5; run once
 ./gradlew assembleDebug
 # output: app/build/outputs/apk/debug/app-debug.apk
 
-# Release APK (minified; sign with your own keystore)
 ./gradlew assembleRelease
-# output: app/build/outputs/apk/release/app-release-unsigned.apk
+# output: app/build/outputs/apk/release/app-release-unsigned.apk (sign with your keystore)
 
-# Unit tests
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest             # runs the 3 unit test suites
 ```
 
 Install on a connected device:
@@ -149,6 +150,7 @@ Or copy the APK to the phone and open it (allow "install unknown apps" for your 
 4. **Over-privileged automation** — scheduling accepts *only* `risk == safe` actions (re-checked in the worker itself, defense in depth); irreversible actions (`send_message`) can never be scheduled. Modifying a schedule or widening the allowlist requires re-approval in the UI.
 5. **Unbounded autonomy** — autonomous mode runs only the approved plan, pauses before sensitive/irreversible steps and after failures, and a persistent Stop notification broadcasts a hard stop.
 6. **Silent actions** — every execution (success, failure, denial, undo) is appended to the Room audit log with timestamp, action, parameters and result.
+7. **Malicious suggestion parameters** — handlers validate parameter shape themselves (`open_url` rejects non-http(s) schemes, missing params fail closed). A model cannot smuggle new action types: anything outside the allowlist fails validation and the whole output is discarded.
 
 **Residual risks (accepted):** `open_url`/`open_app` are "safe" by design but the opened content is not vetted; clipboard background read on Android 10+ is focus-restricted, so capture uses a transparent activity that reads the clipboard only while the user's tap gives it focus.
 
@@ -159,5 +161,6 @@ Or copy the APK to the phone and open it (allow "install unknown apps" for your 
 - `translate_text` / `summarize_text` call the model as *deterministic transform* handlers (fixed prompts, temperature 0.1); they are still AI outputs and shown to the user before use.
 - Undo exists only for `copy_to_clipboard` (restore previous clip) and `create_note` (truncate appended text). Calendar events and files cannot be reliably undone on all providers.
 - `send_message` opens the SMS app with a pre-filled draft; the user always presses send.
-- No scheduled/exact alarms: WorkManager periodic work only (minimum practical interval ~15 min on stock Android).
+- No exact alarms: WorkManager periodic work only (minimum practical interval ~15 min on stock Android).
 - The release build is unsigned by default; sign it with your own keystore before distribution.
+- The `gradlew` wrapper scripts (binary JAR) are not committed; regenerate with `gradle wrapper` (see Build).
