@@ -1,0 +1,118 @@
+{
+  "config_version": 1,
+
+  "analysis": {
+    "max_suggested_actions": 5,
+    "schema": {
+      "type": "object",
+      "required": ["summary", "content_type", "suggested_actions"],
+      "properties": {
+        "summary": { "type": "string" },
+        "content_type": {
+          "enum": ["table", "contact", "address", "code", "text", "url", "other"]
+        },
+        "suggested_actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "description", "action_type", "parameters", "risk"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "description": { "type": "string" },
+              "action_type": {
+                "enum": ["open_app", "open_url", "add_calendar_event", "create_note",
+                         "copy_to_clipboard", "translate_text", "summarize_text",
+                         "save_to_file", "send_message"]
+              },
+              "parameters": { "type": "object" },
+              "risk": { "enum": ["safe", "sensitive", "irreversible"] }
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "execution": {
+    "allowlist": [
+      {
+        "action_type": "open_app",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "package": "string (application package name)" }
+      },
+      {
+        "action_type": "open_url",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "url": "string (http/https only)" }
+      },
+      {
+        "action_type": "add_calendar_event",
+        "risk": "sensitive",
+        "schedulable": false,
+        "parameters": {
+          "title": "string",
+          "description": "string (optional)",
+          "start_time_epoch_ms": "number",
+          "end_time_epoch_ms": "number (optional if duration_minutes given)",
+          "duration_minutes": "number (optional)"
+        }
+      },
+      {
+        "action_type": "create_note",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "title": "string (optional)", "text": "string" }
+      },
+      {
+        "action_type": "copy_to_clipboard",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "text": "string" }
+      },
+      {
+        "action_type": "translate_text",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "text": "string", "target_language": "string" }
+      },
+      {
+        "action_type": "summarize_text",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": { "text": "string" }
+      },
+      {
+        "action_type": "save_to_file",
+        "risk": "safe",
+        "schedulable": true,
+        "parameters": {
+          "text": "string",
+          "suggested_name": "string (optional) - user still picks the folder via SAF"
+        }
+      },
+      {
+        "action_type": "send_message",
+        "risk": "irreversible",
+        "schedulable": false,
+        "draft_only": true,
+        "parameters": { "phone_or_uri": "string", "message": "string" }
+      }
+    ],
+
+    "scheduling": {
+      "allowed_risks": ["safe"],
+      "forbidden_action_types": ["send_message", "add_calendar_event"],
+      "use_exact_alarms": false
+    }
+  },
+
+  "security": {
+    "network": "https_only",
+    "clipboard_as_data": true,
+    "capture_requires_user_tap": true,
+    "accessibility_service_used": false
+  }
+}

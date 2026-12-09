@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Smart Clipboard Agent</string>
+    <string name="overlay_notification_title">Smart Clipboard Agent running</string>
+    <string name="overlay_notification_text">Tap Capture to analyze selected text. Tap the floating AI button too.</string>
+</resources>
