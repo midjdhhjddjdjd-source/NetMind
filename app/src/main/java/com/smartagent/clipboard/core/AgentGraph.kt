@@ -1,14 +1,13 @@
 package com.smartagent.clipboard.core
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.core.app.NotificationManagerCompat
 import com.smartagent.clipboard.data.ActionLogDao
 import com.smartagent.clipboard.data.AppDatabase
 import com.smartagent.clipboard.data.LogRepository
 import com.smartagent.clipboard.layer1.AiClient
 import com.smartagent.clipboard.layer1.AnalysisEngine
+import com.smartagent.clipboard.layer1.AnalysisResult
 import com.smartagent.clipboard.layer1.SchemaValidator
 import com.smartagent.clipboard.layer2.ActionExecutor
 import com.smartagent.clipboard.layer2.UndoManager
@@ -18,6 +17,7 @@ import com.smartagent.clipboard.autonomy.StopSignal
 import com.smartagent.clipboard.layer3.ScheduleRepository
 import com.smartagent.clipboard.security.ApiKeyProvider
 import kotlinx.coroutines.flow.MutableStateFlow
+import android.content.SharedPreferences
 
 /**
  * Simple dependency graph / service locator. All wiring happens here so that
@@ -55,16 +55,19 @@ object AgentGraph {
         private set
 
     /** Latest successful analysis result, observed by the UI. */
-    val lastAnalysis = MutableStateFlow<com.smartagent.clipboard.layer1.AnalysisResult?>(null)
+    val lastAnalysis = MutableStateFlow<AnalysisResult?>(null)
 
     @Volatile
     private var initialized = false
+
+    private lateinit var appContext: Context
 
     fun get(context: Context): AgentGraph {
         if (initialized) return this
         synchronized(this) {
             if (initialized) return this
             val app = context.applicationContext
+            appContext = app
             val db = AppDatabase.get(app)
             config = ConfigLoader.load(app.assets)
             actionLogDao = db.actionLogDao()
@@ -77,31 +80,30 @@ object AgentGraph {
             executor = ActionExecutor(app, logs, aiClient)
             undoManager = UndoManager(app, logs)
             stopSignal = StopSignal()
-            schedules = ScheduleRepository(db.scheduleDao(), logs, config)
+            schedules = ScheduleRepository(app, db.scheduleDao(), logs, config)
             planner = Planner(aiClient, config)
-            planRunner = PlanRunner(executor, stopSignal)
+            planRunner = PlanRunner(executor, config, stopSignal)
             initialized = true
         }
         return this
     }
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences("agent_prefs", Context.MODE_PRIVATE)
+    private fun prefs(): SharedPreferences =
+        appContext.getSharedPreferences("agent_prefs", Context.MODE_PRIVATE)
 
     // ---- user-visible privacy switches ----
 
-    fun isAiEnabled(context: Context): Boolean = prefs(context).getBoolean("ai_enabled", false)
+    /** AI analysis is OFF until the user accepts the first-run data disclosure. */
+    fun isAiEnabled(context: Context): Boolean = prefs().getBoolean("ai_enabled", false)
 
-    @SuppressLint("UnusedNamespace")
-    fun setAiEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("ai_enabled", enabled).apply()
+    fun setAiEnabled(enabled: Boolean) {
+        prefs().edit().putBoolean("ai_enabled", enabled).apply()
     }
 
-    fun disclosureAcked(context: Context): Boolean =
-        prefs(context).getBoolean("disclosure_ack", false)
+    fun disclosureAcked(): Boolean = prefs().getBoolean("disclosure_ack", false)
 
-    fun ackDisclosure(context: Context) {
-        prefs(context).edit().putBoolean("disclosure_ack", true).apply()
+    fun ackDisclosure() {
+        prefs().edit().putBoolean("disclosure_ack", true).apply()
     }
 
     @Suppress("unused")
