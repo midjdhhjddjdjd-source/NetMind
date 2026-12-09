@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Keys / secrets - NEVER commit
+*.keystore
+*.jks
+keystore.properties
+
+# Build outputs
+app/build/
+captures/
+externalNativeBuild/
+.cxx/

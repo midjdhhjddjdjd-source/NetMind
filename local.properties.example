@@ -1,0 +1,8 @@
+# Copy this file to `local.properties` (already git-ignored) and fill in your key.
+# The key is NEVER committed to version control and is never hardcoded in source.
+
+sdk.dir=/absolute/path/to/your/android-sdk
+
+ai.apiKey=YOUR_API_KEY_HERE
+ai.baseUrl=https://api.z.ai/api/paas/v4
+ai.model=glm-4.6
